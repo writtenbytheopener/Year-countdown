@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Rest of 2027</title>
+
+  <style>
+    /* COLORS — change these to update the palette. */
+    :root {
+      --background: #F5EDE0;
+      --text: #482B1A;
+      --bar-fill: #A26330;
+      --bar-track: #EEE0CC;
+      --bar-border: #BD9975;
+      --battery-fill: #482B1A;
+      --sparkle: #FFF8E9;
+    }
+
+    /* PAGE — center the whole widget. */
+    html, body {
+      margin: 0;
+      background: var(--background);
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: var(--text);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .widget {
+      width: 100%;
+      max-width: 320px;
+      padding: 20px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+
+    /* COUNTDOWN TEXT */
+    .heading {
+      margin: 0 0 14px;
+      font-size: 21px;
+      font-style: italic;
+      font-weight: normal;
+    }
+
+    .number {
+      font-size: 82px;
+      line-height: 1;
+    }
+
+    .days-label {
+      margin: 8px 0 24px;
+      font: 14px system-ui, sans-serif;
+      letter-spacing: 3px;
+    }
+
+    /* YEAR BAR — the caramel fill sits inside the pale track. */
+    .track {
+      height: 10px;
+      border: 1px solid var(--bar-border);
+      border-radius: 20px;
+      background: var(--bar-track);
+    }
+
+    .fill {
+      position: relative;
+      width: 0;
+      height: 100%;
+      border-radius: 20px;
+      background: var(--bar-fill);
+    }
+
+    /* The sparkle follows the right edge of the caramel fill. */
+    .sparkle {
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translate(50%, -50%);
+      color: var(--sparkle);
+      font: 17px system-ui, sans-serif;
+    }
+
+    .percent {
+      margin: 8px 0 0;
+      font: 12px system-ui, sans-serif;
+    }
+
+    /* QUARTERS — arrange the four little batteries in a row. */
+    .quarters {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .quarter {
+      min-width: 0;
+      font: 11px system-ui, sans-serif;
+    }
+
+    .battery {
+      position: relative;
+      width: 30px;
+      max-width: 100%;
+      height: 14px;
+      padding: 2px;
+      margin-bottom: 6px;
+      border: 1px solid var(--text);
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+
+    /* Draw the little terminal on the right side of each battery. */
+    .battery::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: -4px;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 5px;
+      background: var(--text);
+      border-radius: 0 2px 2px 0;
+    }
+
+    .battery-fill {
+      width: 0;
+      height: 100%;
+      background: var(--battery-fill);
+      border-radius: 2px;
+    }
+
+    /* Animate the year fill and the battery fills in the same way. */
+    .fill,
+    .battery-fill {
+      transition: width 0.8s ease-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .fill,
+      .battery-fill {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="widget">
+    <h1 class="heading">the rest of <span id="year">2027</span></h1>
+    <div class="number" id="days"></div>
+    <p class="days-label" id="days-label">days to go</p>
+
+    <div class="track" aria-hidden="true">
+      <div class="fill" id="year-fill">
+        <span class="sparkle" id="sparkle" hidden>✦</span>
+      </div>
+    </div>
+
+    <p class="percent" id="percent"></p>
+
+    <div class="quarters">
+      <div class="quarter">
+        <div class="battery" id="q1-battery" role="img" aria-label="Q1">
+          <div class="battery-fill" id="q1-fill"></div>
+        </div>
+        Q1
+      </div>
+
+      <div class="quarter">
+        <div class="battery" id="q2-battery" role="img" aria-label="Q2">
+          <div class="battery-fill" id="q2-fill"></div>
+        </div>
+        Q2
+      </div>
+
+      <div class="quarter">
+        <div class="battery" id="q3-battery" role="img" aria-label="Q3">
+          <div class="battery-fill" id="q3-fill"></div>
+        </div>
+        Q3
+      </div>
+
+      <div class="quarter">
+        <div class="battery" id="q4-battery" role="img" aria-label="Q4">
+          <div class="battery-fill" id="q4-fill"></div>
+        </div>
+        Q4
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const year = 2027;
+    const millisecondsPerDay = 86_400_000;
+
+    // Turn each calendar date into a day number we can subtract.
+    function dayNumber(year, month, day) {
+      return Date.UTC(year, month, day) / millisecondsPerDay;
+    }
+
+    // Keep the result between zero and the length of the period.
+    function daysRemaining(start, end, today) {
+      const totalDays = end - start;
+      const daysLeft = end - today;
+
+      return Math.max(0, Math.min(totalDays, daysLeft));
+    }
+
+    function updateBattery(quarter, startMonth, endMonth, today) {
+      const start = dayNumber(year, startMonth, 1);
+      const end = dayNumber(year, endMonth, 1);
+      const totalDays = end - start;
+      const daysLeft = daysRemaining(start, end, today);
+      const daysPassed = totalDays - daysLeft;
+      const percentPassed = (daysPassed / totalDays) * 100;
+
+      const batteryFill = document.getElementById(quarter + "-fill");
+      batteryFill.style.width = percentPassed + "%";
+
+      const battery = document.getElementById(quarter + "-battery");
+      battery.setAttribute(
+        "aria-label",
+        quarter.toUpperCase() + ": " + Math.floor(percentPassed) + "% complete"
+      );
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      const today = dayNumber(now.getFullYear(), now.getMonth(), now.getDate());
+
+      const startOfYear = dayNumber(year, 0, 1);
+      const endOfYear = dayNumber(year + 1, 0, 1);
+      const totalDays = endOfYear - startOfYear;
+      const daysLeft = daysRemaining(startOfYear, endOfYear, today);
+      const daysPassed = totalDays - daysLeft;
+      const percentPassed = (daysPassed / totalDays) * 100;
+
+      // The big number counts down.
+      document.getElementById("year").textContent = year;
+      document.getElementById("days").textContent = daysLeft;
+      document.getElementById("days-label").textContent =
+        daysLeft === 1 ? "day to go" : "days to go";
+
+      // The year bar fills up.
+      document.getElementById("year-fill").style.width = percentPassed + "%";
+      document.getElementById("sparkle").hidden = daysPassed === 0;
+
+      const startMessage = today < startOfYear ? " · starts Jan 1" : "";
+      document.getElementById("percent").textContent =
+        Math.floor(percentPassed) + "% of the year has passed" + startMessage;
+
+      // JavaScript counts months from zero: January is 0, April is 3.
+      updateBattery("q1", 0, 3, today);
+      updateBattery("q2", 3, 6, today);
+      updateBattery("q3", 6, 9, today);
+      updateBattery("q4", 9, 12, today);
+    }
+
+    // Give the browser a moment to display the empty bars before filling them.
+    setTimeout(function () {
+      updateCountdown();
+      setInterval(updateCountdown, 60_000);
+    }, 100);
+  </script>
+</body>
+</html>
